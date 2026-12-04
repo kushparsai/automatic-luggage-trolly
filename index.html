@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Trolley – Autonomous Electric Luggage Trolley System</title>
+<style>
+:root { color-scheme: light; --brand:#0f766e; --brand2:#14b8a6; --ink:#0f172a; --muted:#64748b; --bg:#f1f5f9; --card:#fff; --warn:#f59e0b; --danger:#dc2626; --ok:#16a34a; }
+* { box-sizing:border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+header { background:linear-gradient(120deg,#0f766e,#115e59); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+header h1 { font-size:18px; margin:0; }
+header small { opacity:.85; }
+nav.tabs { display:flex; gap:6px; flex-wrap:wrap; padding:10px 16px; background:#fff; border-bottom:1px solid #e2e8f0; }
+nav.tabs button { border:1px solid #cbd5e1; background:#fff; padding:8px 12px; border-radius:20px; cursor:pointer; font-size:13px; }
+nav.tabs button.active { background:var(--brand); color:#fff; border-color:var(--brand); }
+main { padding:16px; max-width:1100px; margin:auto; }
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+@media (max-width:800px){ .grid{ grid-template-columns:1fr; } }
+.card { background:var(--card); border-radius:14px; padding:18px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.card h2 { font-size:16px; margin:0 0 12px; }
+label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+input, select { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:10px; font-size:15px; }
+button.btn { background:var(--brand); color:#fff; border:none; padding:11px 16px; border-radius:10px; cursor:pointer; font-size:15px; margin-top:12px; width:100%; }
+button.btn:hover { background:var(--brand2); }
+button.btn.sec { background:#e2e8f0; color:var(--ink); }
+button.btn.warn { background:var(--warn); }
+button.btn.danger { background:var(--danger); }
+button.btn:disabled { opacity:.45; cursor:not-allowed; }
+.row { display:flex; gap:8px; }
+.row > * { flex:1; }
+.pill { display:inline-block; padding:3px 10px; border-radius:12px; font-size:12px; font-weight:600; }
+.p-ok { background:#dcfce7; color:#166534; } .p-warn { background:#fef3c7; color:#92400e; } .p-bad { background:#fee2e2; color:#991b1b; } .p-info{background:#dbeafe;color:#1e40af;}
+.stat { font-size:22px; font-weight:700; }
+.muted { color:var(--muted); font-size:13px; }
+.kv { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px dashed #e2e8f0; font-size:14px; }
+.otp { letter-spacing:10px; font-size:28px; font-weight:700; text-align:center; background:#f8fafc; border-radius:10px; padding:10px; margin:8px 0; }
+#map { width:100%; height:auto; background:#ecfdf5; border-radius:12px; border:1px solid #d1fae5; }
+.hidden { display:none !important; }
+.notif { border-left:4px solid var(--brand2); background:#f8fafc; padding:8px 10px; border-radius:8px; margin-bottom:6px; font-size:13px; }
+.notif.bad { border-color:var(--danger); } .notif.warn { border-color:var(--warn); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { text-align:left; padding:8px; border-bottom:1px solid #e2e8f0; }
+.note { font-size:12px; color:var(--muted); margin-top:10px; }
+.alert-stop { background:#fee2e2; color:#991b1b; padding:10px; border-radius:10px; font-weight:600; margin-top:10px; }
+.progress { height:10px; background:#e2e8f0; border-radius:6px; overflow:hidden; margin-top:6px; }
+.progress > div { height:100%; background:var(--brand2); width:0%; transition:width .2s; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Autonomous Electric Luggage Trolley System for Campus Use</h1>
+    <small>Student App + Control Room Dashboard (software simulation for demonstration)</small>
+  </div>
+  <div id="userBadge" class="muted" style="color:#ccfbf1"></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="login" class="active">1. Login &amp; OTP</button>
+  <button data-tab="book">2. Book Trolley</button>
+  <button data-tab="track">3. Live Tracking</button>
+  <button data-tab="history">4. History &amp; Alerts</button>
+  <button data-tab="control">5. Control Room</button>
+</nav>
+
+<main>
+
+<!-- ============ LOGIN ============ -->
+<section id="tab-login" class="card" style="max-width:420px;margin:auto">
+  <h2>Student Login</h2>
+  <div id="loginStep1">
+    <label>College Email or Mobile Number</label>
+    <input id="loginId" placeholder="e.g. student@campus.edu or 9876543210">
+    <button class="btn" onclick="sendOtp()">Send OTP</button>
+    <p class="note">Demo mode: the OTP is shown on screen and in notifications. No real SMS is sent.</p>
+  </div>
+  <div id="loginStep2" class="hidden">
+    <label>Enter 4-digit OTP <span class="muted">(demo OTP: <b id="demoOtp"></b>)</span></label>
+    <input id="otpInput" maxlength="4" inputmode="numeric" placeholder="####">
+    <button class="btn" onclick="verifyOtp()">Verify &amp; Login</button>
+    <button class="btn sec" onclick="resendOtp()">Resend OTP</button>
+  </div>
+  <p id="loginMsg" class="muted"></p>
+</section>
+
+<!-- ============ BOOKING ============ -->
+<section id="tab-book" class="hidden">
+  <div class="grid">
+    <div class="card">
+      <h2>Book a Trolley</h2>
+      <label>Pickup Bay</label>
+      <select id="pickup" onchange="updateFare()"></select>
+      <label>Destination</label>
+      <select id="dest" onchange="updateFare()"></select>
+      <label>Estimated Luggage Weight (kg) – max 40 kg</label>
+      <input id="estWeight" type="number" min="1" max="60" value="15">
+      <div class="kv"><span>Route distance</span><b id="routeDist">–</b></div>
+      <div class="kv"><span>Fare zone</span><b id="zone">–</b></div>
+      <div class="kv"><span>Fixed fare</span><b id="fare">–</b></div>
+      <div class="kv"><span>Estimated travel time (≈5 km/h max)</span><b id="eta">–</b></div>
+      <button class="btn" id="bookBtn" onclick="bookRide()">Book Trolley</button>
+      <p class="note" id="bookMsg"></p>
+    </div>
+    <div class="card">
+      <h2>Campus Map &amp; Path Graph</h2>
+      <svg id="map" viewBox="0 0 600 400"></svg>
+      <p class="note">Only mapped paths are used. Geofence = the shaded campus boundary. Trolleys never leave the path graph.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRACKING ============ -->
+<section id="tab-track" class="hidden">
+  <div class="grid">
+    <div class="card">
+      <h2>Live Trolley Tracking</h2>
+      <div id="noRide" class="muted">No active ride. Book a trolley first.</div>
+      <div id="rideBox" class="hidden">
+        <div class="kv"><span>Trolley ID</span><b id="tId"></b></div>
+        <div class="kv"><span>Status</span><span id="tStatus"></span></div>
+        <div class="kv"><span>Route</span><b id="tRoute"></b></div>
+        <div class="kv"><span>Battery</span><b id="tBatt"></b></div>
+        <div class="kv"><span>Speed</span><b id="tSpeed"></b></div>
+        <div class="kv"><span>Luggage weight (load sensor)</span><b id="tWeight"></b></div>
+        <div class="kv"><span>Cover lock</span><span id="tLock"></span></div>
+        <div class="kv"><span>Fare (fixed)</span><b id="tFare"></b></div>
+        <div class="kv"><span>Progress</span><b id="tPct"></b></div>
+        <div class="progress"><div id="tBar"></div></div>
+
+        <div id="stepLoad" class="hidden" style="margin-top:12px">
+          <p class="muted">Trolley is at the pickup bay. Load your luggage (max 40 kg). The load sensor checks the weight.</p>
+          <button class="btn" onclick="confirmLoad()">I have loaded my luggage</button>
+        </div>
+        <div id="stepPay" class="hidden" style="margin-top:12px">
+          <p class="muted">Weight OK. OTP lock is ON. Confirm to start and pay the fixed fare by UPI.</p>
+          <label>UPI ID (demo)</label>
+          <input id="upiId" placeholder="student@upi" value="student@upi">
+          <button class="btn" onclick="payAndStart()">Approve &amp; Pay ₹<span id="payAmt"></span></button>
+        </div>
+        <div id="stepUnlock" class="hidden" style="margin-top:12px">
+          <p class="muted">Trolley reached destination. Enter the OTP to unlock the luggage cover.</p>
+          <label>Unlock OTP <span class="muted">(demo: <b id="unlockOtpShow"></b>)</span></label>
+          <input id="unlockInput" maxlength="4" inputmode="numeric">
+          <button class="btn" onclick="unlockLuggage()">Unlock Luggage</button>
+        </div>
+
+        <div class="row" style="margin-top:14px">
+          <button class="btn warn" id="pauseBtn" onclick="pauseRide()">Pause</button>
+          <button class="btn sec" id="resumeBtn" onclick="resumeRide()">Resume</button>
+        </div>
+        <button class="btn danger" onclick="emergencyStop()">EMERGENCY STOP</button>
+        <div id="estopMsg" class="hidden alert-stop">Emergency stop engaged. Brakes applied. Contact the Main Gate control room. Resume is only possible from the control room.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Sensor &amp; Safety Status (simulated)</h2>
+      <div class="kv"><span>Obstacle detection (LiDAR / ultrasonic)</span><span id="sObs" class="pill p-ok">Clear</span></div>
+      <div class="kv"><span>Crowd zone (camera)</span><span id="sCrowd" class="pill p-ok">Low</span></div>
+      <div class="kv"><span>Geofence</span><span id="sGeo" class="pill p-ok">Inside</span></div>
+      <div class="kv"><span>Network link</span><span id="sNet" class="pill p-ok">Online</span></div>
+      <div class="kv"><span>Speed limit applied</span><b id="sLimit">5.0 km/h</b></div>
+      <p class="note">Values change during the demo to show how the system reacts (crowd slows the trolley; obstacles cause a stop).</p>
+      <div class="row">
+        <button class="btn sec" onclick="simulateObstacle()">Simulate obstacle</button>
+        <button class="btn sec" onclick="simulateCrowd()">Simulate crowd</button>
+      </div>
+      <div class="row">
+        <button class="btn sec" onclick="simulateNetLoss()">Simulate network loss</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HISTORY ============ -->
+<section id="tab-history" class="hidden">
+  <div class="grid">
+    <div class="card">
+      <h2>Ride History</h2>
+      <table><thead><tr><th>Date</th><th>Route</th><th>Trolley</th><th>Fare</th><th>Status</th></tr></thead>
+      <tbody id="histBody"><tr><td colspan="5" class="muted">No rides yet.</td></tr></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Notifications</h2>
+      <div id="notifs"><div class="muted">No notifications.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTROL ROOM ============ -->
+<section id="tab-control" class="hidden">
+  <div class="card" style="margin-bottom:16px">
+    <h2>Control Room Dashboard – Main Gate</h2>
+    <div class="row">
+      <div class="card" style="box-shadow:none;border:1px solid #e2e8f0"><div class="muted">Trolleys available</div><div class="stat" id="cAvail">0</div></div>
+      <div class="card" style="box-shadow:none;border:1px solid #e2e8f0"><div class="muted">On trip</div><div class="stat" id="cTrip">0</div></div>
+      <div class="card" style="box-shadow:none;border:1px solid #e2e8f0"><div class="muted">Charging</div><div class="stat" id="cCharge">0</div></div>
+      <div class="card" style="box-shadow:none;border:1px solid #e2e8f0"><div class="muted">Faulted / E-stop</div><div class="stat" id="cFault">0</div></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Trolley Fleet</h2>
+      <table><thead><tr><th>ID</th><th>Status</th><th>Battery</th><th>Health</th><th>Action</th></tr></thead>
+      <tbody id="fleetBody"></tbody></table>
+      <p class="note">Dispatch rule: the system picks an Available trolley with Health = OK and Battery ≥ 30%. Low-battery trolleys go to the charging dock.</p>
+    </div>
+    <div class="card">
+      <h2>Active Rides &amp; Event Log</h2>
+      <div id="ctrlLog" style="max-height:320px;overflow:auto;font-size:13px"></div>
+      <div class="row"><button class="btn sec" onclick="resetDemo()">Reset demo</button></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+// ================= DATA: campus path graph (software model) =================
+const NODES = {
+  GATE:    { name:"Main Gate (Control Room)", x:60,  y:330 },
+  BAY_A:   { name:"Pickup Bay A (Gate)",      x:110, y:300 },
+  JN1:     { name:"Junction 1",               x:200, y:300 },
+  LIB:     { name:"Library",                  x:200, y:200 },
+  JN2:     { name:"Junction 2",               x:330, y:200 },
+  CANTEEN: { name:"Canteen",                  x:330, y:300 },
+  HOSTEL_A:{ name:"Hostel A",                 x:470, y:110 },
+  HOSTEL_B:{ name:"Hostel B",                 x:470, y:230 },
+  ADMIN:   { name:"Admin Block",              x:200, y:110 },
+  DOCK:    { name:"Charging Dock",            x:500, y:330 }
+};
+// undirected edges with distance in metres
+const EDGES = [
+  ["GATE","BAY_A",40],["BAY_A","JN1",90],["JN1","LIB",100],["LIB","ADMIN",90],
+  ["LIB","JN2",130],["JN1","CANTEEN",130],["CANTEEN","JN2",130],["JN2","HOSTEL_B",140],
+  ["JN2","HOSTEL_A",170],["HOSTEL_A","HOSTEL_B",120],["CANTEEN","DOCK",170],["HOSTEL_B","DOCK",100],
+  ["ADMIN","HOSTEL_A",280]
+];
+const PICKUP_BAYS = ["BAY_A"];
+const DESTINATIONS = ["HOSTEL_A","HOSTEL_B","LIB","CANTEEN","ADMIN"];
+const MAX_LOAD = 40;
+const MAX_SPEED_KMH = 5, CROWD_SPEED_KMH = 2.5;
+const SIM_SPEED = 6; // demo time acceleration (real speed still shown as 5 km/h)
+
+// fixed fare by distance zone (demo values, not official pricing)
+function zoneOf(d){ if(d<=300) return {name:"Zone 1 (≤300 m)",fare:20}; if(d<=600) return {name:"Zone 2 (301–600 m)",fare:40}; return {name:"Zone 3 (>600 m)",fare:60}; }
+
+// ================= STATE =================
+let state;
+function freshState(){
+  return {
+    user:null, pendingOtp:null, otpExpires:0,
+    trolleys:[
+      {id:"TRL-01",status:"Available",battery:88,health:"OK",loc:"DOCK",load:0},
+      {id:"TRL-02",status:"Available",battery:64,health:"OK",loc:"DOCK",load:0},
+      {id:"TRL-03",status:"Charging", battery:22,health:"OK",loc:"DOCK",load:0},
+      {id:"TRL-04",status:"Available",battery:91,health:"Fault",loc:"GATE",load:0}
+    ],
+    ride:null, history:[], notifs:[], log:[],
+    sim:{obstacle:false,crowd:false,netLoss:false}
+  };
+}
+state = freshState();
+
+// ================= UTILITIES =================
+function logEvent(msg,cls=""){ const t=new Date().toLocaleTimeString(); state.log.unshift(`${t} – ${msg}`); state.notifs.unshift({t,msg,cls}); renderAll(); }
+function $(id){ return document.getElementById(id); }
+function showTab(name){
+  ["login","book","track","history","control"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  renderAll();
+}
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
+  if(!state.user && b.dataset.tab!=="login" && b.dataset.tab!=="control"){ $("loginMsg").textContent="Please login first."; return showTab("login"); }
+  showTab(b.dataset.tab);
+});
+
+// ================= SHORTEST PATH (Dijkstra on path graph) =================
+function shortestPath(from,to){
+  const dist={}, prev={}, q=new Set(Object.keys(NODES));
+  Object.keys(NODES).forEach(n=>dist[n]=Infinity); dist[from]=0;
+  while(q.size){
+    let u=[...q].reduce((a,b)=>dist[a]<dist[b]?a:b); q.delete(u);
+    if(u===to) break;
+    EDGES.forEach(([a,b,d])=>{
+      const nb = a===u?b:(b===u?a:null); if(!nb) return;
+      if(dist[u]+d<dist[nb]){ dist[nb]=dist[u]+d; prev[nb]=u; }
+    });
+  }
+  if(dist[to]===Infinity) return null;
+  const path=[to]; while(path[0]!==from) path.unshift(prev[path[0]]);
+  return {path, distance:dist[to]};
+}
+
+// ================= LOGIN / OTP =================
+function randOtp(){ return String(Math.floor(1000+Math.random()*9000)); }
+function sendOtp(){
+  const id=$("loginId").value.trim();
+  if(!/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(id) && !/^\d{10}$/.test(id)){ $("loginMsg").textContent="Enter a valid college email or 10-digit mobile number."; return; }
+  state.pendingOtp=randOtp(); state.otpExpires=Date.now()+120000; state.loginId=id;
+  $("demoOtp").textContent=state.pendingOtp;
+  $("loginStep1").classList.add("hidden"); $("loginStep2").classList.remove("hidden");
+  $("loginMsg").textContent="OTP sent (demo). Valid for 2 minutes.";
+  logEvent(`OTP sent to ${id}`);
+}
+function resendOtp(){ state.pendingOtp=randOtp(); state.otpExpires=Date.now()+120000; $("demoOtp").textContent=state.pendingOtp; $("loginMsg").textContent="New OTP sent (demo)."; }
+function verifyOtp(){
+  if(Date.now()>state.otpExpires){ $("loginMsg").textContent="OTP expired. Please resend."; return; }
+  if($("otpInput").value.trim()!==state.pendingOtp){ $("loginMsg").textContent="Wrong OTP. Try again."; return; }
+  state.user={id:state.loginId}; $("userBadge").textContent="Logged in: "+state.loginId;
+  $("loginMsg").textContent=""; logEvent("Student logged in successfully","");
+  showTab("book");
+}
+
+// ================= BOOKING =================
+function fillSelects(){
+  $("pickup").innerHTML=PICKUP_BAYS.map(k=>`<option value="${k}">${NODES[k].name}</option>`).join("");
+  $("dest").innerHTML=DESTINATIONS.map(k=>`<option value="${k}">${NODES[k].name}</option>`).join("");
+  $("dest").value="HOSTEL_A"; updateFare();
+}
+function updateFare(){
+  const p=$("pickup").value, d=$("dest").value;
+  if(p===d){ $("routeDist").textContent="Same place"; $("fare").textContent="–"; $("zone").textContent="–"; $("eta").textContent="–"; return; }
+  const r=shortestPath(p,d); if(!r) return;
+  const z=zoneOf(r.distance);
+  $("routeDist").textContent=`${r.distance} m (${r.path.map(n=>NODES[n].name.split(" (")[0]).join(" → ")})`;
+  $("zone").textContent=z.name; $("fare").textContent="₹"+z.fare;
+  const mins=Math.ceil(r.distance/(MAX_SPEED_KMH*1000/60)); // 5 km/h = 83.3 m/min
+  $("eta").textContent=`≈ ${mins} min (real speed)`;
+}
+function availableTrolley(){
+  return state.trolleys.find(t=>t.status==="Available" && t.health==="OK" && t.battery>=30);
+}
+function bookRide(){
+  $("bookMsg").textContent="";
+  if(state.ride && state.ride.stage!=="done"){ $("bookMsg").textContent="You already have an active ride."; return; }
+  const p=$("pickup").value, d=$("dest").value, w=Number($("estWeight").value);
+  if(p===d){ $("bookMsg").textContent="Pickup and destination must be different."; return; }
+  if(!(w>0)||w>MAX_LOAD){ $("bookMsg").textContent=`Weight must be between 1 and ${MAX_LOAD} kg.`; return; }
+  if(state.sim.netLoss){ $("bookMsg").textContent="Network offline. Booking is not possible right now."; return; }
+  const tr=availableTrolley();
+  if(!tr){ $("bookMsg").textContent="No trolley available right now. Please wait or try again shortly."; return; }
+  const r=shortestPath(p,d), z=zoneOf(r.distance);
+  tr.status="Assigned"; tr.loc=p;
+  state.ride={ id:"R"+Date.now().toString().slice(-6), trolley:tr.id, from:p, to:d, path:r.path, distance:r.distance,
+    fare:z.fare, zone:z.name, weight:w, stage:"assigned", progress:0, speed:0,
+    otp:randOtp(), unlockOtp:null, lock:false, measuredWeight:0, paused:false, estop:false, startedAt:new Date().toLocaleString(), dispatched:0 };
+  logEvent(`Ride ${state.ride.id} booked. ${tr.id} assigned to ${NODES[p].name}.`,"");
+  showTab("track");
+}
+
+// ================= RIDE FLOW =================
+function confirmLoad(){
+  const r=state.ride; if(!r||r.stage!=="loading") return;
+  // Simulated load cell reading: estimate + noise
+  r.measuredWeight=Math.round((r.weight+ (Math.random()*2-1)*0.5)*10)/10;
+  if(r.measuredWeight>MAX_LOAD){ logEvent(`Weight ${r.measuredWeight} kg exceeds ${MAX_LOAD} kg limit. Remove some luggage.`,"warn"); return; }
+  if(r.measuredWeight<=0){ logEvent("No load detected. Place luggage on the trolley.","warn"); return; }
+  r.lock=true; r.stage="pay";
+  logEvent(`Weight OK: ${r.measuredWeight} kg. Cover locked with OTP.`,"");
+  renderAll();
+}
+function payAndStart(){
+  const r=state.ride; if(!r||r.stage!=="pay") return;
+  const upi=$("upiId").value.trim();
+  if(!/^[\w.-]+@[\w]+$/.test(upi)){ logEvent("Enter a valid UPI ID (e.g. name@bank).","warn"); return; }
+  // Demo only: no real money is moved. Payment is simulated.
+  r.paid=true; r.stage="moving";
+  const tr=state.trolleys.find(t=>t.id===r.trolley); tr.status="On Trip";
+  logEvent(`Simulated UPI payment ₹${r.fare} approved. Trolley started on mapped route.`,"");
+  renderAll();
+}
+function pauseRide(){ const r=state.ride; if(!r||r.stage!=="moving"||r.estop) return; r.paused=true; logEvent("Trip paused by student. Brakes held.","warn"); renderAll(); }
+function resumeRide(){ const r=state.ride; if(!r||!r.paused||r.estop) return; if(r.obstacle){ logEvent("Cannot resume: obstacle still detected.","warn"); return; } r.paused=false; logEvent("Trip resumed.",""); renderAll(); }
+function emergencyStop(){
+  const r=state.ride; if(!r||r.stage==="done") return;
+  r.estop=true; r.paused=true; r.speed=0;
+  const tr=state.trolleys.find(t=>t.id===r.trolley); if(tr) tr.status="E-Stop";
+  logEvent(`EMERGENCY STOP on ${r.trolley}. Brakes applied. Control room notified.`,"bad");
+  renderAll();
+}
+function unlockLuggage(){
+  const r=state.ride; if(!r||r.stage!=="unlock") return;
+  if($("unlockInput").value.trim()!==r.unlockOtp){ logEvent("Wrong unlock OTP.","warn"); return; }
+  r.lock=false; r.stage="done";
+  const tr=state.trolleys.find(t=>t.id===r.trolley);
+  tr.status="Returning"; tr.loc=r.to; tr.load=0;
+  state.history.unshift({date:r.startedAt,route:`${NODES[r.from].name} → ${NODES[r.to].name}`,trolley:r.trolley,fare:r.fare,status:"Completed"});
+  logEvent("Luggage unlocked. Trolley returning to Charging Dock.","");
+  r.returnTimer=setTimeout(()=>{ if(tr.status==="Returning"){ tr.status="Charging"; tr.loc="DOCK"; logEvent(`${tr.id} docked for charging.`,""); } },4000);
+  renderAll();
+}
+
+// ================= SIMULATION LOOP =================
+setInterval(tick,200);
+function tick(){
+  // Battery/charging
+  state.trolleys.forEach(t=>{
+    if(t.status==="Charging"){ t.battery=Math.min(100,t.battery+0.8); if(t.battery>=90){ t.status="Available"; logEvent(`${t.id} fully charged and Available.`,""); } }
+    if(t.status==="Available" && t.battery<30 && t.loc==="DOCK"){ t.status="Charging"; }
+  });
+  const r=state.ride;
+  if(r){
+    const tr=state.trolleys.find(x=>x.id===r.trolley);
+    // Arrival at pickup bay (simulated)
+    if(r.stage==="assigned"){ r.arrivalTicks=(r.arrivalTicks||0)+1; if(r.arrivalTicks>=10){ r.stage="loading"; tr.loc=r.from; logEvent(`${tr.id} reached ${NODES[r.from].name}. Please load luggage.`,""); } }
+    // Trip movement
+    if(r.stage==="moving"){
+      const sensorSlow = state.sim.crowd;
+      const obstacle = state.sim.obstacle;
+      r.obstacle = obstacle;
+      const limit = sensorSlow? CROWD_SPEED_KMH : MAX_SPEED_KMH;
+      const targetSpeed = (r.paused||r.estop||obstacle)?0:limit;
+      r.speed=targetSpeed;
+      if(!r.paused && !r.estop && !obstacle){
+        const mps = targetSpeed*1000/3600*SIM_SPEED;
+        r.progress += mps*0.2;
+      }
+      if(r.progress>=r.distance){ r.progress=r.distance; r.stage="arrived"; r.unlockOtp=randOtp();
+        tr.loc=r.to; tr.status="Arrived"; logEvent(`Arrived at ${NODES[r.to].name}. Unlock OTP sent to student.`,""); r.stage="unlock"; }
+      r.pos=positionOnPath(r.path,r.progress);
+    }
+  }
+  // network sim
+  renderLive();
+}
+function positionOnPath(path,dist){
+  let acc=0;
+  for(let i=0;i<path.length-1;i++){
+    const a=NODES[path[i]], b=NODES[path[i+1]];
+    const seg=EDGES.find(e=>(e[0]===path[i]&&e[1]===path[i+1])||(e[1]===path[i]&&e[0]===path[i+1]))[2];
+    if(dist<=acc+seg){ const f=(dist-acc)/seg; return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f}; }
+    acc+=seg;
+  }
+  const l=NODES[path[path.length-1]]; return {x:l.x,y:l.y};
+}
+
+// ================= SIMULATED SENSOR EVENTS =================
+function simulateObstacle(){ state.sim.obstacle=!state.sim.obstacle; logEvent(state.sim.obstacle?"Obstacle detected – trolley stopped (LiDAR/ultrasonic).":"Obstacle cleared.", state.sim.obstacle?"warn":""); }
+function simulateCrowd(){ state.sim.crowd=!state.sim.crowd; logEvent(state.sim.crowd?"Crowd detected – speed reduced to 2.5 km/h.":"Crowd cleared – normal 5 km/h.",""); }
+function simulateNetLoss(){ state.sim.netLoss=!state.sim.netLoss; logEvent(state.sim.netLoss?"Network lost. Trolley continues safely and holds last state; booking disabled.":"Network restored.", state.sim.netLoss?"warn":""); }
+
+// ================= RENDERING =================
+function renderAll(){
+  if(!state) return;
+  fillSelectsOnce();
+  renderTrack(); renderHistory(); renderControl(); renderLive();
+}
+let selectsFilled=false;
+function fillSelectsOnce(){ if(!selectsFilled){ fillSelects(); selectsFilled=true; } }
+
+function renderTrack(){
+  const r=state.ride;
+  $("noRide").classList.toggle("hidden",!!(r && r.stage!=="done"));
+  $("rideBox").classList.toggle("hidden",!(r && r.stage!=="done"));
+  if(!r) return;
+  if(r.stage==="done") return;
+  const tr=state.trolleys.find(t=>t.id===r.trolley);
+  $("tId").textContent=r.trolley;
+  $("tStatus").innerHTML=`<span class="pill ${r.estop?'p-bad':r.paused?'p-warn':'p-info'}">${r.estop?'E-STOP':r.paused?'PAUSED':r.stage.toUpperCase()}</span>`;
+  $("tRoute").textContent=`${NODES[r.from].name} → ${NODES[r.to].name}`;
+  $("tBatt").textContent=Math.round(tr.battery)+"%";
+  $("tSpeed").textContent=(r.speed||0).toFixed(1)+" km/h";
+  $("tWeight").textContent=r.measuredWeight? r.measuredWeight+" kg (max "+MAX_LOAD+")" : (r.weight+" kg (estimate)");
+  $("tLock").innerHTML = r.lock? '<span class="pill p-info">LOCKED (OTP)</span>' : '<span class="pill p-ok">Open</span>';
+  $("tFare").textContent="₹"+r.fare+" ("+r.zone+")";
+  const pct=Math.min(100,Math.round((r.progress||0)/r.distance*100));
+  $("tPct").textContent=pct+"%"; $("tBar").style.width=pct+"%";
+  $("payAmt").textContent=r.fare;
+  $("unlockOtpShow").textContent=r.unlockOtp||"–";
+  $("stepLoad").classList.toggle("hidden",r.stage!=="loading");
+  $("stepPay").classList.toggle("hidden",r.stage!=="pay");
+  $("stepUnlock").classList.toggle("hidden",r.stage!=="unlock");
+  $("pauseBtn").disabled = r.stage!=="moving" || r.paused || r.estop;
+  $("resumeBtn").disabled = !r.paused || r.estop;
+  $("estopMsg").classList.toggle("hidden",!r.estop);
+  if(r.stage==="moving"||r.stage==="unlock") $("tLock").innerHTML = r.lock? '<span class="pill p-info">LOCKED (OTP)</span>' : '<span class="pill p-ok">Open</span>';
+}
+function renderLive(){
+  // sensor pills
+  const s=state.sim;
+  setPill("sObs", s.obstacle?"Obstacle – stopped":"Clear", s.obstacle?"p-bad":"p-ok");
+  setPill("sCrowd", s.crowd?"High – slow mode":"Low", s.crowd?"p-warn":"p-ok");
+  setPill("sGeo", "Inside", "p-ok");
+  setPill("sNet", s.netLoss?"Offline":"Online", s.netLoss?"p-warn":"p-ok");
+  $("sLimit").textContent=(s.crowd?CROWD_SPEED_KMH:MAX_SPEED_KMH).toFixed(1)+" km/h";
+  renderTrack();
+  // note: marker drawing
+  drawMap();
+}
+function setPill(id,txt,cls){ const el=$(id); el.textContent=txt; el.className="pill "+cls; }
+
+function drawMap(){
+  const svg=$("map"); let out="";
+  // geofence
+  out+=`<rect x="20" y="60" width="560" height="310" rx="18" fill="none" stroke="#14b8a6" stroke-dasharray="6 6" stroke-width="2"/>`;
+  out+=`<text x="30" y="80" font-size="11" fill="#0f766e">Geofence (campus boundary)</text>`;
+  EDGES.forEach(([a,b])=>{ out+=`<line x1="${NODES[a].x}" y1="${NODES[a].y}" x2="${NODES[b].x}" y2="${NODES[b].y}" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>`; });
+  const r=state.ride;
+  if(r && r.path && r.stage!=="done"){
+    const pts=r.path.map(n=>`${NODES[n].x},${NODES[n].y}`).join(" ");
+    out+=`<polyline points="${pts}" fill="none" stroke="#0f766e" stroke-width="6" opacity=".35"/>`;
+  }
+  Object.entries(NODES).forEach(([k,n])=>{
+    const isBay=PICKUP_BAYS.includes(k), isDest=DESTINATIONS.includes(k), isDock=k==="DOCK";
+    const col=isDock?"#7c3aed":isBay?"#f59e0b":isDest?"#0f766e":"#64748b";
+    out+=`<circle cx="${n.x}" cy="${n.y}" r="9" fill="${col}"/>`;
+    out+=`<text x="${n.x+12}" y="${n.y+4}" font-size="11" fill="#0f172a">${n.name.split(" (")[0]}</text>`;
+  });
+  // trolley marker
+  if(r && r.pos && r.stage!=="done"){
+    out+=`<circle cx="${r.pos.x}" cy="${r.pos.y}" r="11" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
+    out+=`<text x="${r.pos.x-14}" y="${r.pos.y-14}" font-size="11" font-weight="700" fill="#dc2626">${r.trolley}</text>`;
+  } else if(r && r.stage==="loading"){
+    const n=NODES[r.from]; out+=`<circle cx="${n.x}" cy="${n.y}" r="13" fill="none" stroke="#dc2626" stroke-width="3"/>`;
+  }
+  // parked trolleys at dock/gate (idle)
+  state.trolleys.forEach((t,i)=>{
+    if(r && r.trolley===t.id && r.stage!=="done") return;
+    const n=NODES[t.loc]||NODES.DOCK;
+    out+=`<rect x="${n.x-26}" y="${n.y+12+i*0}" width="8" height="8" fill="#16a34a"/>`;
+  });
+  svg.innerHTML=out;
+}
+
+function renderHistory(){
+  $("histBody").innerHTML = state.history.length? state.history.map(h=>`<tr><td>${h.date}</td><td>${h.route}</td><td>${h.trolley}</td><td>₹${h.fare}</td><td><span class="pill p-ok">${h.status}</span></td></tr>`).join("") : `<tr><td colspan="5" class="muted">No rides yet.</td></tr>`;
+  $("notifs").innerHTML = state.notifs.length? state.notifs.slice(0,30).map(n=>`<div class="notif ${n.cls}"><b>${n.t}</b> – ${n.msg}</div>`).join("") : `<div class="muted">No notifications.</div>`;
+}
+
+function renderControl(){
+  const f=state.trolleys;
+  $("cAvail").textContent=f.filter(t=>t.status==="Available").length;
+  $("cTrip").textContent=f.filter(t=>["Assigned","On Trip","Arrived","Returning"].includes(t.status)).length;
+  $("cCharge").textContent=f.filter(t=>t.status==="Charging").length;
+  $("cFault").textContent=f.filter(t=>t.status==="E-Stop"||t.health!=="OK").length;
+  $("fleetBody").innerHTML=f.map(t=>`<tr><td>${t.id}</td><td>${t.status}</td><td>${Math.round(t.battery)}%</td>
+    <td><span class="pill ${t.health==='OK'?'p-ok':'p-bad'}">${t.health}</span></td>
+    <td>${t.status==="E-Stop"?`<button class="btn sec" style="margin:0;padding:5px" onclick="controlReset('${t.id}')">Clear E-Stop</button>`:t.health!=="OK"?`<button class="btn sec" style="margin:0;padding:5px" onclick="markHealthy('${t.id}')">Mark OK</button>`:"–"}</td></tr>`).join("");
+  $("ctrlLog").innerHTML=state.log.slice(0,60).map(l=>`<div>${l}</div>`).join("")||"<div class='muted'>No events.</div>";
+}
+function controlReset(id){
+  const t=state.trolleys.find(x=>x.id===id); const r=state.ride;
+  if(r && r.trolley===id && r.estop){ r.estop=false; r.paused=true; r.stage= r.stage; }
+  t.status = t.battery<30 ? "Charging" : "Available"; logEvent(`Control room cleared E-Stop on ${id}. Student must press Resume.`,"warn");
+}
+function markHealthy(id){ const t=state.trolleys.find(x=>x.id===id); t.health="OK"; logEvent(`${id} health checked and marked OK.`,""); }
+function resetDemo(){ if(state.ride && state.ride.returnTimer) clearTimeout(state.ride.returnTimer); state=freshState(); selectsFilled=false; $("userBadge").textContent=""; showTab("login"); $("loginStep1").classList.remove("hidden"); $("loginStep2").classList.add("hidden"); $("loginId").value=""; $("otpInput").value=""; }
+
+// init
+fillSelectsOnce();
+showTab("login");
+</script>
+</body>
+</html>
